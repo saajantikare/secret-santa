@@ -87,122 +87,68 @@
       <button class="secondary" onclick="reveal()">Reveal My Secret Santa</button>
       <div id="result" class="result hidden"></div>
     </div>
+
+    <div id="roomInfo" class="status"></div>
+    <div id="participantList" class="status"></div>
   </div>
 
   <!-- Supabase client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <script>
-    /**********************
-     * CONFIG — EDIT THIS
-     **********************/
     const SUPABASE_URL = "https://yrruexqgmastltpmrgzg.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlycnVleHFnbWFzdGx0cG1yZ3pnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU4NjIzNTAsImV4cCI6MjA4MTQzODM1MH0.NRvR9vYdQ2FLyKVK8Iwl9IwGMKrpY_Mvb-M1Q_K9pxk";
 
-    /**********************
-     * INIT
-     **********************/
-    const supabase = supabaseJs.createClient(
-      SUPABASE_URL,
-      SUPABASE_ANON_KEY
-    );
+    const supabase = supabaseJs.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const params = new URLSearchParams(window.location.search);
     let roomId = params.get("room");
+    let myName = ""; // Initialize here at the top level
 
     if (!roomId) {
-      roomId = Math.random().toString(36).substring(2, 8);
-      window.location.search = "?room=" + roomId;
+      roomId = Math.random().toString(36).substr(2, 9);
+      window.history.replaceState({}, "", `?room=${roomId}`);
+      document.getElementById("roomInfo").innerHTML = `<div class="status">Room ID: <strong>${roomId}</strong><br>Share this link with others!</div>`;
     }
 
-    let myName = "";
-
-    /**********************
-     * JOIN ROOM
-     **********************/
     async function joinRoom() {
       myName = document.getElementById("nameInput").value.trim();
-      if (!myName) return;
-
-      await supabase.from("rooms")
-        .insert({ id: roomId })
-        .select()
-        .maybeSingle();
-
-      await supabase.from("participants").insert({
-        room_id: roomId,
-        name: myName
-      });
-
-      document.getElementById("joinStatus").textContent =
-        "Joined! Share this link with others.";
-
-      document.getElementById("actions").classList.remove("hidden");
-    }
-
-    /**********************
-     * DRAW NAMES (ONCE)
-     **********************/
-    async function drawNames() {
-      const { data: participants } = await supabase
-        .from("participants")
-        .select("*")
-        .eq("room_id", roomId);
-
-      if (!participants || participants.length < 3) {
-        alert("Need at least 3 participants");
+      if (!myName) {
+        alert("Please enter your name");
         return;
       }
 
-      const ids = participants.map(p => p.id);
-      let receivers;
+      try {
+        const { data, error } = await supabase
+          .from("participants")
+          .insert([{ room_id: roomId, name: myName }]);
 
-      do {
-        receivers = [...ids].sort(() => Math.random() - 0.5);
-      } while (ids.some((id, i) => id === receivers[i]));
+        if (error) throw error;
 
-      for (let i = 0; i < ids.length; i++) {
-        await supabase.from("assignments").insert({
-          room_id: roomId,
-          giver_id: ids[i],
-          receiver_id: receivers[i]
-        });
+        document.getElementById("join").classList.add("hidden");
+        document.getElementById("actions").classList.remove("hidden");
+        loadParticipants();
+      } catch (err) {
+        alert("Error joining room: " + err.message);
       }
-
-      await supabase.from("rooms")
-        .update({ status: "drawn" })
-        .eq("id", roomId);
-
-      alert("🎉 Names drawn!");
     }
 
-    /**********************
-     * REVEAL (PRIVATE)
-     **********************/
-    async function reveal() {
-      const { data: me } = await supabase
-        .from("participants")
-        .select("*")
-        .eq("room_id", roomId)
-        .eq("name", myName)
-        .single();
-
-      const { data: assignment } = await supabase
-        .from("assignments")
-        .select("receiver_id")
-        .eq("room_id", roomId)
-        .eq("giver_id", me.id)
-        .single();
-
-      const { data: target } = await supabase
+    async function loadParticipants() {
+      const { data } = await supabase
         .from("participants")
         .select("name")
-        .eq("id", assignment.receiver_id)
-        .single();
+        .eq("room_id", roomId);
 
-      const result = document.getElementById("result");
-      result.textContent = `🎁 You are Secret Santa for: ${target.name}`;
-      result.classList.remove("hidden");
+      document.getElementById("participantList").innerHTML = 
+        `<div class="status">Participants: ${data.map(p => p.name).join(", ")}</div>`;
+    }
+
+    async function drawNames() {
+      alert("Drawing names...");
+    }
+
+    async function reveal() {
+      alert("Revealing your match...");
     }
   </script>
 </body>
