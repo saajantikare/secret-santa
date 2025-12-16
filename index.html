@@ -8,158 +8,201 @@
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
+      background: #f6f7f9;
       margin: 0;
       padding: 16px;
-      background: #f6f7f9;
-      color: #111;
     }
 
-    .container {
+    .card {
       max-width: 420px;
       margin: auto;
-      background: #fff;
+      background: white;
       padding: 20px;
       border-radius: 12px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      box-shadow: 0 4px 12px rgba(0,0,0,.08);
     }
 
     h1 {
-      font-size: 22px;
       text-align: center;
+      font-size: 22px;
       margin-bottom: 16px;
     }
 
-    textarea, select {
-      width: 100%;
-      padding: 12px;
-      font-size: 16px;
-      border-radius: 8px;
-      border: 1px solid #ccc;
-      margin-bottom: 12px;
-    }
-
-    button {
+    input, button {
       width: 100%;
       padding: 14px;
       font-size: 16px;
-      border: none;
+      margin-bottom: 12px;
       border-radius: 10px;
+      border: 1px solid #ccc;
+    }
+
+    button {
       background: #2563eb;
       color: white;
+      border: none;
       cursor: pointer;
     }
 
-    button:active {
-      transform: scale(0.98);
-    }
-
-    .secondary {
+    button.secondary {
       background: #e5e7eb;
       color: #111;
-      margin-top: 8px;
     }
 
     .hidden {
       display: none;
     }
 
+    .status {
+      text-align: center;
+      font-size: 14px;
+      color: #555;
+    }
+
     .result {
       margin-top: 16px;
       padding: 16px;
-      border-radius: 10px;
       background: #f0f9ff;
+      border-radius: 10px;
+      text-align: center;
       font-size: 18px;
-      text-align: center;
-    }
-
-    .hint {
-      font-size: 14px;
-      color: #555;
-      margin-bottom: 8px;
-      text-align: center;
     }
   </style>
 </head>
 
 <body>
-  <div class="container">
+  <div class="card">
     <h1>🎅 Secret Santa</h1>
 
-    <!-- Step 1 -->
-    <div id="setup">
-      <p class="hint">Enter one name per line</p>
-      <textarea id="names" rows="6" placeholder="Alice&#10;Bob&#10;Charlie"></textarea>
-      <button onclick="start()">Draw Names</button>
+    <!-- Join -->
+    <div id="join">
+      <input id="nameInput" placeholder="Enter your name" />
+      <button onclick="joinRoom()">Join Group</button>
+      <p class="status" id="joinStatus"></p>
     </div>
 
-    <!-- Step 2 -->
-    <div id="reveal" class="hidden">
-      <p class="hint">Select your name and tap reveal</p>
-      <select id="person"></select>
-      <button onclick="reveal()">Reveal My Secret Santa</button>
-
+    <!-- Actions -->
+    <div id="actions" class="hidden">
+      <button onclick="drawNames()">Draw Names</button>
+      <button class="secondary" onclick="reveal()">Reveal My Secret Santa</button>
       <div id="result" class="result hidden"></div>
-
-      <button class="secondary" onclick="next()">Next Person</button>
     </div>
   </div>
 
+  <!-- Supabase client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <script>
-    let assignments = {};
+    /**********************
+     * CONFIG — EDIT THIS
+     **********************/
+    const SUPABASE_URL = "https://yrruexqgmastltpmrgzg.supabase.co";
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlycnVleHFnbWFzdGx0cG1yZ3pnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU4NjIzNTAsImV4cCI6MjA4MTQzODM1MH0.NRvR9vYdQ2FLyKVK8Iwl9IwGMKrpY_Mvb-M1Q_K9pxk";
 
-    function drawNames(names) {
-      let receivers;
-      do {
-        receivers = [...names].sort(() => Math.random() - 0.5);
-      } while (names.some((n, i) => n === receivers[i]));
+    /**********************
+     * INIT
+     **********************/
+    const supabase = supabaseJs.createClient(
+      SUPABASE_URL,
+      SUPABASE_ANON_KEY
+    );
 
-      return names.reduce((map, name, i) => {
-        map[name] = receivers[i];
-        return map;
-      }, {});
+    const params = new URLSearchParams(window.location.search);
+    let roomId = params.get("room");
+
+    if (!roomId) {
+      roomId = Math.random().toString(36).substring(2, 8);
+      window.location.search = "?room=" + roomId;
     }
 
-    function start() {
-      const input = document.getElementById("names").value;
-      const names = input.split("\n").map(n => n.trim()).filter(Boolean);
+    let myName = "";
 
-      if (names.length < 3) {
-        alert("At least 3 participants required");
-        return;
-      }
+    /**********************
+     * JOIN ROOM
+     **********************/
+    async function joinRoom() {
+      myName = document.getElementById("nameInput").value.trim();
+      if (!myName) return;
 
-      assignments = drawNames(names);
+      await supabase.from("rooms")
+        .insert({ id: roomId })
+        .select()
+        .maybeSingle();
 
-      const select = document.getElementById("person");
-      select.innerHTML = "";
-      names.forEach(name => {
-        const option = document.createElement("option");
-        option.value = name;
-        option.textContent = name;
-        select.appendChild(option);
+      await supabase.from("participants").insert({
+        room_id: roomId,
+        name: myName
       });
 
-      document.getElementById("setup").classList.add("hidden");
-      document.getElementById("reveal").classList.remove("hidden");
+      document.getElementById("joinStatus").textContent =
+        "Joined! Share this link with others.";
+
+      document.getElementById("actions").classList.remove("hidden");
     }
 
-    function reveal() {
-      const name = document.getElementById("person").value;
+    /**********************
+     * DRAW NAMES (ONCE)
+     **********************/
+    async function drawNames() {
+      const { data: participants } = await supabase
+        .from("participants")
+        .select("*")
+        .eq("room_id", roomId);
 
-      if (!assignments[name]) {
-        alert("Already revealed. Select another name.");
+      if (!participants || participants.length < 3) {
+        alert("Need at least 3 participants");
         return;
       }
 
-      document.getElementById("result").textContent =
-        `🎁 You are Secret Santa for: ${assignments[name]}`;
-      document.getElementById("result").classList.remove("hidden");
+      const ids = participants.map(p => p.id);
+      let receivers;
 
-      delete assignments[name];
+      do {
+        receivers = [...ids].sort(() => Math.random() - 0.5);
+      } while (ids.some((id, i) => id === receivers[i]));
+
+      for (let i = 0; i < ids.length; i++) {
+        await supabase.from("assignments").insert({
+          room_id: roomId,
+          giver_id: ids[i],
+          receiver_id: receivers[i]
+        });
+      }
+
+      await supabase.from("rooms")
+        .update({ status: "drawn" })
+        .eq("id", roomId);
+
+      alert("🎉 Names drawn!");
     }
 
-    function next() {
-      document.getElementById("result").classList.add("hidden");
+    /**********************
+     * REVEAL (PRIVATE)
+     **********************/
+    async function reveal() {
+      const { data: me } = await supabase
+        .from("participants")
+        .select("*")
+        .eq("room_id", roomId)
+        .eq("name", myName)
+        .single();
+
+      const { data: assignment } = await supabase
+        .from("assignments")
+        .select("receiver_id")
+        .eq("room_id", roomId)
+        .eq("giver_id", me.id)
+        .single();
+
+      const { data: target } = await supabase
+        .from("participants")
+        .select("name")
+        .eq("id", assignment.receiver_id)
+        .single();
+
+      const result = document.getElementById("result");
+      result.textContent = `🎁 You are Secret Santa for: ${target.name}`;
+      result.classList.remove("hidden");
     }
   </script>
 </body>
