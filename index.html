@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Secret Santa</title>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f6f7f9;
+      color: #111;
+    }
+
+    .container {
+      max-width: 420px;
+      margin: auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    h1 {
+      font-size: 22px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    textarea, select {
+      width: 100%;
+      padding: 12px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin-bottom: 12px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    .secondary {
+      background: #e5e7eb;
+      color: #111;
+      margin-top: 8px;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .result {
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 10px;
+      background: #f0f9ff;
+      font-size: 18px;
+      text-align: center;
+    }
+
+    .hint {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>🎅 Secret Santa</h1>
+
+    <!-- Step 1 -->
+    <div id="setup">
+      <p class="hint">Enter one name per line</p>
+      <textarea id="names" rows="6" placeholder="Alice&#10;Bob&#10;Charlie"></textarea>
+      <button onclick="start()">Draw Names</button>
+    </div>
+
+    <!-- Step 2 -->
+    <div id="reveal" class="hidden">
+      <p class="hint">Select your name and tap reveal</p>
+      <select id="person"></select>
+      <button onclick="reveal()">Reveal My Secret Santa</button>
+
+      <div id="result" class="result hidden"></div>
+
+      <button class="secondary" onclick="next()">Next Person</button>
+    </div>
+  </div>
+
+  <script>
+    let assignments = {};
+
+    function drawNames(names) {
+      let receivers;
+      do {
+        receivers = [...names].sort(() => Math.random() - 0.5);
+      } while (names.some((n, i) => n === receivers[i]));
+
+      return names.reduce((map, name, i) => {
+        map[name] = receivers[i];
+        return map;
+      }, {});
+    }
+
+    function start() {
+      const input = document.getElementById("names").value;
+      const names = input.split("\n").map(n => n.trim()).filter(Boolean);
+
+      if (names.length < 3) {
+        alert("At least 3 participants required");
+        return;
+      }
+
+      assignments = drawNames(names);
+
+      const select = document.getElementById("person");
+      select.innerHTML = "";
+      names.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      });
+
+      document.getElementById("setup").classList.add("hidden");
+      document.getElementById("reveal").classList.remove("hidden");
+    }
+
+    function reveal() {
+      const name = document.getElementById("person").value;
+
+      if (!assignments[name]) {
+        alert("Already revealed. Select another name.");
+        return;
+      }
+
+      document.getElementById("result").textContent =
+        `🎁 You are Secret Santa for: ${assignments[name]}`;
+      document.getElementById("result").classList.remove("hidden");
+
+      delete assignments[name];
+    }
+
+    function next() {
+      document.getElementById("result").classList.add("hidden");
+    }
+  </script>
+</body>
+</html>
